@@ -1,11 +1,29 @@
-# Bitácora de Uso de Inteligencia Artificial — Evaluación 3
+# Bitácora de Uso de Inteligencia Artificial — Evaluaciones 3 y 4
 
-> **Proyecto:** TechStore Chile (Django + MySQL)  
-> **Asignatura:** Programación Backend (`TI3041_FB50_N4_P13_C1`) · INACAP Apoquindo  
+> **Proyecto:** TechStore Chile (Django + DRF + MySQL)  
+> **Asignatura:** Programación Backend (`TI3041/D-FB50-N4-P13-C1`) · INACAP Apoquindo  
 > **Docente:** Claudio Rubilar Cid  
-> **Criterio evaluado:** 2.1.4 — *Orientaciones generadas por herramientas de inteligencia artificial*
+> **Criterios evaluados:** 2.1.4 (Ev. 3) y 3.1.2 / 3.1.4 (Ev. 4 — *seguridad y validación crítica de código generado por IA*)
 
 ---
+
+## Parte II — Evaluación Sumativa 4 (API RESTful con Django REST Framework)
+
+En esta cuarta iteración se integró **Django REST Framework (DRF)** sobre la base MySQL existente. Al revisar la primera propuesta generada por IA, se detectaron varios errores funcionales y de seguridad que fueron filtrados, corregidos y verificados con pruebas automatizadas:
+
+### Sugerencias de IA filtradas y corregidas (Criterios 3.1.2 y 3.1.4)
+
+| Hallazgo en el borrador inicial de IA | Por qué era un problema | Corrección aplicada | Cómo se validó |
+| :--- | :--- | :--- | :--- |
+| **`djangorestframework==3.15.2`** con `Django==6.1` | Al ejecutar `manage.py check` crasheaba con `ImportError: cannot import name 'cc_delim_re' from 'django.utils.cache'`. | Se actualizó a **`djangorestframework==3.18.3`** compatible con Django 6.1. | `manage.py check` y `runserver` sin errores. |
+| **`AllowAny` en `REST_FRAMEWORK` y en todas las vistas API** | Sugerencia **insegura**: cualquier usuario anónimo podía crear, modificar o eliminar productos en MySQL sin autenticarse. | Se configuró `TokenAuthentication`, `SessionAuthentication` y `BasicAuthentication` junto a `DjangoModelPermissionsOrAnonReadOnly` y `/api/token/`. | Pruebas `APITestCase`: anónimo recibe `401`, usuario sin permisos `403`, editor puede crear/editar pero recibe `403` en `DELETE`, superusuario tiene CRUD completo. |
+| **`categoria` marcada `allow_null=True` sin valor por defecto** | En MySQL `productos_producto.categoria_id` es `NOT NULL`. Al hacer `POST` con el JSON mínimo de la pauta (`nombre`, `descripcion`, `precio`) explotaba con `IntegrityError` (error 500). | En `ProductoSerializer.create()` se asigna automáticamente una categoría por defecto e imagen por defecto cuando el cliente envía el JSON mínimo, y se agregó validación de precio, descuento y bloqueo de scripts. | `test_post_crea_producto_con_json_minimo_de_la_pauta` pasa con `201 Created`. |
+| **Rutas duplicadas y con nombre técnico (`/productos/api/v1/viewset/`)** | Tener vistas de función duplicadas junto a un ViewSet con la palabra `viewset` en la URL incumple las buenas prácticas RESTful (rutas orientadas a recursos). | Se consolidó un único `DefaultRouter` en `productos/api_urls.py` montado en `/api/` con recursos limpios (`/api/productos/`, `/api/categorias/`, `/api/marcas/`) y `select_related()` para evitar consultas N+1. | Browsable API en `/api/productos/` y pruebas de `GET`, `POST`, `PUT`, `PATCH`, `DELETE`. |
+| **`DELETE` devolviendo cuerpo JSON con `HTTP 204 No Content`** | Por estándar HTTP, `204` no lleva cuerpo de respuesta. | Se utilizó `ModelViewSet` estándar devolviendo `204 No Content` en eliminación exitosa y `404 Not Found` con JSON `{"detail": "..."}` cuando el ID no existe. | `test_delete_elimina_producto_con_204_y_404_si_no_existe`. |
+
+---
+
+## Parte I — Evaluación Sumativa 3 (Base MySQL, Modelo Relacional, Filtros y Seguridad Web)
 
 ## 1. Metodología de Trabajo
 

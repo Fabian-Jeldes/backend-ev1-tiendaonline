@@ -1,12 +1,54 @@
-# TechStore Chile — Backend Django + MySQL (Evaluación Sumativa 3)
+# TechStore Chile — Backend Django + DRF + MySQL (Evaluación Sumativa 4)
 
-> **Asignatura:** Programación Backend (`TI3041_FB50_N4_P13_C1`)  
-> **Evaluación:** Sumativa 3 (30%): conexión a MySQL, CRUD con filtros, seguridad y uso de IA  
+> **Asignatura:** Programación Backend (`TI3041/D-FB50-N4-P13-C1`)  
+> **Evaluación:** Sumativa 4 (15%): API RESTful con Django REST Framework + integración MySQL + Seguridad  
 > **Carrera:** Analista Programador / Ingeniería en Informática  
 > **Institución:** INACAP, Sede Apoquindo  
 > **Docente:** Claudio Rubilar Cid  
-> **Stack:** Django 6.1 · Python 3.14 · MySQL 8.4 (`mysqlclient`) · Bootstrap 5  
+> **Stack:** Django 6.1 · Django REST Framework 3.18.3 · Python 3.14 · MySQL 8.4 (`mysqlclient`) · Bootstrap 5  
 > **Bitácora de IA:** [BITACORA_IA.md](BITACORA_IA.md)
+
+---
+
+## 🚀 0. API RESTful con Django REST Framework (Evaluación Sumativa 4 — 24 pts)
+
+| Criterio | Indicador | Implementación | Dónde verlo |
+| :--- | :--- | :--- | :--- |
+| **3.1.1** Configuración DRF | Instalación, `REST_FRAMEWORK` y estructura | `djangorestframework==3.18.3` en `.venv` y `requirements.txt`. Registrados `rest_framework` y `rest_framework.authtoken`. Diccionario `REST_FRAMEWORK` oficial y separación limpia (`models.py`, `serializers.py`, `api_views.py`, `api_urls.py`). | [settings.py](tiendaonline/settings.py), [requirements.txt](requirements.txt) |
+| **3.1.2** Autenticación y Seguridad | Protección de extremo a extremo | `TokenAuthentication`, `SessionAuthentication` y `BasicAuthentication` + `DjangoModelPermissionsOrAnonReadOnly`. Lectura `GET` pública; escritura (`POST`, `PUT`, `PATCH`, `DELETE`) protegida por token/sesión y permisos de modelo. Conexión segura a MySQL vía `.env`. | [settings.py](tiendaonline/settings.py), [BITACORA_IA.md](BITACORA_IA.md) |
+| **3.1.3** Formato JSON y HTTP | Serializers, validaciones y códigos HTTP | `ProductoSerializer` expone `codigo`, `nombre`, `descripcion`, `fecha`, `precio`, `precio_final`, `categoria`, `marca`, `stock`, `oferta`, `descuento`. Valida nombre único (`validate_nombre`), precio y seguridad. Códigos exactos: `200`, `201`, `204`, `400`, `401`, `403`, `404`. | [productos/serializers.py](productos/serializers.py) |
+| **3.1.4** API RESTful y Pruebas | Rutas sin verbos + CRUD + pruebas | `DefaultRouter` con rutas limpias orientadas a recursos (`/api/productos/`, `/api/productos/<id>/`). CRUD completo con `ModelViewSet`, filtros ORM opcionales y 15 pruebas dedicadas de API (`APITestCase`) contra MySQL (68 pruebas totales). | [productos/api_urls.py](productos/api_urls.py), [productos/api_views.py](productos/api_views.py), [productos/test_api.py](productos/test_api.py) |
+
+### Endpoints de la API REST
+
+| Método | Ruta | Autenticación / Permiso | Código éxito | Descripción |
+| :---: | :--- | :--- | :---: | :--- |
+| `GET` | `/api/` | Pública | `200` | Raíz navegable de la API (Browsable API de DRF). |
+| `POST` | `/api/token/` | Credenciales de usuario | `200` | Devuelve `{"token": "..."}` para clientes REST (Postman / curl). |
+| `GET` | `/api/productos/` | Pública | `200` | Lista todos los productos en JSON (acepta `?q=`, `?categoria=`, `?precio_min=`, etc.). |
+| `GET` | `/api/productos/<id>/` | Pública | `200` / `404` | Devuelve el detalle JSON de un producto específico. |
+| `POST` | `/api/productos/` | Auth + `add_producto` | `201` / `400` | Crea un producto desde JSON validando que el nombre no exista. |
+| `PUT` / `PATCH` | `/api/productos/<id>/` | Auth + `change_producto` | `200` / `404` | Actualiza un producto existente; devuelve error JSON `404` si el ID no existe. |
+| `DELETE` | `/api/productos/<id>/` | Auth + `delete_producto` | `204` / `404` | Elimina un producto en MySQL (bloqueado con `403` para el grupo *Editores de catálogo*). |
+| `GET` | `/api/categorias/` · `/api/marcas/` | Pública | `200` | Listado de categorías y marcas relacionadas en JSON. |
+
+Ejemplo de consumo autenticado (PowerShell / Postman):
+
+```powershell
+# 1. Obtener token
+$tok = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/token/ `
+  -ContentType "application/json" `
+  -Body '{"username":"admin","password":"<tu-password>"}').token
+
+# 2. Listar productos (GET)
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/productos/
+
+# 3. Crear producto (POST con Token)
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/productos/ `
+  -Headers @{ Authorization = "Token $tok" } `
+  -ContentType "application/json" `
+  -Body '{"nombre":"TV Digital","descripcion":"Tv Digital de 50 pulgadas","precio":350000}'
+```
 
 ---
 
@@ -303,12 +345,12 @@ SHOW CREATE TABLE productos_producto;
 
 ## ✅ 5.1 Pruebas Automáticas
 
-El proyecto tiene **53 pruebas** (`django.test.TestCase`) que corren contra **MySQL**:
+El proyecto tiene **68 pruebas** (`TestCase` y `APITestCase`) que corren contra **MySQL**:
 
 ```powershell
-python manage.py test            # todas las pruebas
-python manage.py test usuarios   # solo una app
-python manage.py test -v 2       # muestra el nombre de cada prueba
+python manage.py test                    # todas las pruebas (68)
+python manage.py test productos.test_api # solo pruebas de la API REST (15)
+python manage.py test -v 2               # muestra el nombre de cada prueba
 ```
 
 Django crea una base temporal `test_techstore_db`, aplica todas las migraciones (incluidas las de datos), ejecuta cada prueba dentro de una transacción que se deshace al terminar y luego borra la base temporal. Los datos reales de `techstore_db` no se tocan. Por eso, en la sección 4.2, el usuario de MySQL tiene permisos sobre `test_techstore_db`.

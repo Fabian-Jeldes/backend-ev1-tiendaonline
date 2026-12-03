@@ -92,8 +92,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',       # Sesiones: recordar al usuario entre páginas
     'django.contrib.messages',       # Mensajes flash ("Producto guardado con éxito")
     'django.contrib.staticfiles',    # Servir CSS, JS e imágenes
-    'productos',                     # catálogo, detalle y contacto
-    'administracion',                # CRUD de productos
+    'rest_framework',                # Django REST Framework (API RESTful JSON - Eval. 4)
+    'rest_framework.authtoken',      # Autenticación por token para clientes REST (Postman/curl)
+    'productos',                     # catálogo, detalle, contacto y API REST
+    'administracion',                # CRUD web de productos
     'usuarios',                      # login, logout, perfil y grupo de permisos
 ]
 
@@ -260,4 +262,39 @@ MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
+}
+
+
+# ---------------------------------------------------------------------
+# 12. DJANGO REST FRAMEWORK (Criterios 3.1.1, 3.1.2, 3.1.3 y 3.1.4)
+# ---------------------------------------------------------------------
+# Configuración oficial de DRF para la API RESTful de TechStore:
+#   - TokenAuthentication primero: las peticiones no autenticadas desde
+#     clientes REST (Postman, curl) reciben 401 Unauthorized (en vez de 403).
+#   - SessionAuthentication: permite usar la Browsable API en el navegador
+#     reutilizando la sesión de Django con protección CSRF.
+#   - BasicAuthentication: útil para pruebas rápidas con usuario/contraseña.
+#   - DjangoModelPermissionsOrAnonReadOnly:
+#       * GET/HEAD/OPTIONS públicos (lectura de catálogo en JSON).
+#       * POST/PUT/PATCH/DELETE exigen usuario autenticado + permiso del modelo
+#         (Editores de catálogo puede crear/editar, pero NO eliminar -> 403;
+#          Superusuario tiene CRUD completo).
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework.authentication.BasicAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly',
+    ],
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ],
+    'DEFAULT_PARSER_CLASSES': [
+        'rest_framework.parsers.JSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ],
 }
